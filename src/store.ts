@@ -139,6 +139,27 @@ export class CrmStore {
     return r.rows.map(mapCompany);
   }
 
+  async getCompany(id: string): Promise<Company | null> {
+    const r = await this.pool.query(`SELECT id, tenant_id, brand_id, name, registration_number, source_updated_at FROM companies WHERE id=$1`, [id]);
+    return r.rows[0] ? mapCompany(r.rows[0]) : null;
+  }
+
+  async updateCompany(id: string, patch: Partial<Pick<Company, "tenantId" | "brandId" | "name" | "registrationNumber">>): Promise<Company | null> {
+    const r = await this.pool.query(`UPDATE companies SET
+      tenant_id=COALESCE($2, tenant_id), brand_id=COALESCE($3, brand_id), name=COALESCE($4, name),
+      registration_number=COALESCE($5, registration_number), source_updated_at=now()
+      WHERE id=$1
+      RETURNING id, tenant_id, brand_id, name, registration_number, source_updated_at`,
+      [id, patch.tenantId ?? null, patch.brandId ?? null, patch.name ?? null, patch.registrationNumber ?? null]);
+    return r.rows[0] ? mapCompany(r.rows[0]) : null;
+  }
+
+  async deleteCompany(id: string): Promise<"deleted" | "not_found" | "referenced"> {
+    const r = await this.pool.query(`DELETE FROM companies WHERE id=$1`, [id]);
+    if (r.rowCount === 0) return "not_found";
+    return "deleted";
+  }
+
   async createAccount(input: Omit<Account, "sourceUpdatedAt">): Promise<Account> {
     const r = await this.pool.query(`INSERT INTO accounts(
       id,tenant_id,business_id,app_ids,brand_id,environment,company_id,account_owner_ref,lifecycle_stage,
@@ -150,6 +171,38 @@ export class CrmStore {
       input.onboardingStatus,input.planTier ?? null,input.riskLevel ?? null,input.renewalDate ?? null,
       input.lastCustomerSuccessTouchAt ?? null,JSON.stringify(input.contactRefs),JSON.stringify(input.relatedOpportunityIds),JSON.stringify(input.attributes)]);
     return mapAccount(r.rows[0]);
+  }
+
+  async getAccount(id: string): Promise<Account | null> {
+    const r = await this.pool.query(`SELECT id, tenant_id, business_id, app_ids, brand_id, environment, company_id,
+      account_owner_ref, lifecycle_stage, health_status, health_score, onboarding_status, plan_tier, risk_level,
+      renewal_date, last_customer_success_touch_at, contact_refs, related_opportunity_ids, attributes, source_updated_at
+      FROM accounts WHERE id=$1`, [id]);
+    return r.rows[0] ? mapAccount(r.rows[0]) : null;
+  }
+
+  async updateAccount(id: string, patch: Partial<Pick<Account, "businessId" | "appIds" | "accountOwnerRef" | "lifecycleStage" | "healthStatus" | "healthScore" | "onboardingStatus" | "planTier" | "riskLevel" | "renewalDate" | "lastCustomerSuccessTouchAt" | "contactRefs" | "relatedOpportunityIds" | "attributes">>): Promise<Account | null> {
+    const r = await this.pool.query(`UPDATE accounts SET
+      business_id=COALESCE($2, business_id), app_ids=COALESCE($3, app_ids), account_owner_ref=COALESCE($4, account_owner_ref),
+      lifecycle_stage=COALESCE($5, lifecycle_stage), health_status=COALESCE($6, health_status), health_score=COALESCE($7, health_score),
+      onboarding_status=COALESCE($8, onboarding_status), plan_tier=COALESCE($9, plan_tier), risk_level=COALESCE($10, risk_level),
+      renewal_date=COALESCE($11, renewal_date), last_customer_success_touch_at=COALESCE($12, last_customer_success_touch_at),
+      contact_refs=COALESCE($13, contact_refs), related_opportunity_ids=COALESCE($14, related_opportunity_ids),
+      attributes=COALESCE($15, attributes), source_updated_at=now()
+      WHERE id=$1
+      RETURNING *`, [id, patch.businessId ?? null, patch.appIds ? JSON.stringify(patch.appIds) : null,
+      patch.accountOwnerRef ?? null, patch.lifecycleStage ?? null, patch.healthStatus ?? null, patch.healthScore ?? null,
+      patch.onboardingStatus ?? null, patch.planTier ?? null, patch.riskLevel ?? null, patch.renewalDate ?? null,
+      patch.lastCustomerSuccessTouchAt ?? null, patch.contactRefs ? JSON.stringify(patch.contactRefs) : null,
+      patch.relatedOpportunityIds ? JSON.stringify(patch.relatedOpportunityIds) : null,
+      patch.attributes ? JSON.stringify(patch.attributes) : null]);
+    return r.rows[0] ? mapAccount(r.rows[0]) : null;
+  }
+
+  async deleteAccount(id: string): Promise<"deleted" | "not_found" | "referenced"> {
+    const r = await this.pool.query(`DELETE FROM accounts WHERE id=$1`, [id]);
+    if (r.rowCount === 0) return "not_found";
+    return "deleted";
   }
 
   async listAccounts(filter: { tenantId?: string; appId?: string; accountId?: string; lifecycleStage?: string; cursor?: string; limit: number }): Promise<{items: Account[]; nextCursor: null|string}> {
@@ -174,6 +227,34 @@ export class CrmStore {
       input.opportunityStage,input.opportunityStatus,input.opportunityType,input.ownerRef ?? null,input.amount ?? null,
       input.currency ?? null,input.probability ?? null,input.expectedCloseDate ?? null,JSON.stringify(input.contactRefs),JSON.stringify(input.attributes)]);
     return mapOpportunity(r.rows[0]);
+  }
+
+  async getOpportunity(id: string): Promise<Opportunity | null> {
+    const r = await this.pool.query(`SELECT id, tenant_id, business_id, app_id, brand_id, environment, account_id,
+      company_id, opportunity_stage, opportunity_status, opportunity_type, owner_ref, amount, currency,
+      probability, expected_close_date, contact_refs, attributes, source_updated_at
+      FROM opportunities WHERE id=$1`, [id]);
+    return r.rows[0] ? mapOpportunity(r.rows[0]) : null;
+  }
+
+  async updateOpportunity(id: string, patch: Partial<Pick<Opportunity, "businessId" | "opportunityStage" | "opportunityStatus" | "opportunityType" | "ownerRef" | "amount" | "currency" | "probability" | "expectedCloseDate" | "contactRefs" | "attributes">>): Promise<Opportunity | null> {
+    const r = await this.pool.query(`UPDATE opportunities SET
+      business_id=COALESCE($2, business_id), opportunity_stage=COALESCE($3, opportunity_stage),
+      opportunity_status=COALESCE($4, opportunity_status), opportunity_type=COALESCE($5, opportunity_type),
+      owner_ref=COALESCE($6, owner_ref), amount=COALESCE($7, amount), currency=COALESCE($8, currency),
+      probability=COALESCE($9, probability), expected_close_date=COALESCE($10, expected_close_date),
+      contact_refs=COALESCE($11, contact_refs), attributes=COALESCE($12, attributes), source_updated_at=now()
+      WHERE id=$1
+      RETURNING *`, [id, patch.businessId ?? null, patch.opportunityStage ?? null, patch.opportunityStatus ?? null,
+      patch.opportunityType ?? null, patch.ownerRef ?? null, patch.amount ?? null, patch.currency ?? null,
+      patch.probability ?? null, patch.expectedCloseDate ?? null, patch.contactRefs ? JSON.stringify(patch.contactRefs) : null,
+      patch.attributes ? JSON.stringify(patch.attributes) : null]);
+    return r.rows[0] ? mapOpportunity(r.rows[0]) : null;
+  }
+
+  async deleteOpportunity(id: string): Promise<"deleted" | "not_found"> {
+    const r = await this.pool.query(`DELETE FROM opportunities WHERE id=$1`, [id]);
+    return r.rowCount === 0 ? "not_found" : "deleted";
   }
 
   async listOpportunities(filter: { tenantId?: string; appId?: string; accountId?: string; lifecycleStage?: string; limit: number }): Promise<{items: Opportunity[]; nextCursor: null|string}> {

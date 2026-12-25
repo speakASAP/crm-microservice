@@ -6,8 +6,8 @@
 
 ## Ready next
 
-- Complete PostgreSQL schema and CRUD for companies/accounts/opportunities.
-- Implement authenticated read-only `/marketing/account-signals` contract.
+- Complete PostgreSQL schema and CRUD for companies/accounts/opportunities — **DONE**: POST/GET collection/GET by id/PATCH/DELETE routes added.
+- Implement authenticated read-only `/marketing/account-signals` contract — **DONE**.
 - Wire Auth, logging and monitoring.
 - Deploy and verify only after owner approval.
 
