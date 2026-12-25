@@ -38,3 +38,11 @@
 - Added redacted structured stdout and forwarding to `logging-microservice` `/api/logs`.
 - Added `LOGGING_SERVICE_URL`, `LOGGING_SERVICE_PATH` and Vault-backed `LOGGING_SERVICE_TOKEN` wiring.
 - Validation: build passed; 7/7 node:test cases passed.
+
+## 2026-12-25 CRM observability wiring
+
+- Added redacted structured stdout logging and centralized forwarding to `logging-microservice` `/api/logs`.
+- The CRM→Logging pair credential is mounted and authenticated POST ingest returned HTTP 201.
+- Monitoring probe `/readyz` checks PostgreSQL and returned 200.
+- Monitoring registry verification returned `MONITORED` for `crm-microservice`.
+- Validation: build passed; 7/7 node:test cases passed; monitoring registry build and 31 focused tests passed.
