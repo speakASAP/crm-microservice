@@ -1,0 +1,24 @@
+# Findings
+
+Problems noticed while doing something else: vulnerabilities, bugs, risky code, configuration drift. Agents and the shared pre-commit hook **append** here; nothing in this file is acted on automatically.
+
+Rule: **notice, record, continue.** Do not investigate a finding in the session that noticed it. Each entry becomes its own task later. Boy-scout rule: a possible improvement or optimization of existing code is recorded here too, as kind `improvement` or `performance`.
+
+Dependency vulnerabilities (osv-scanner) and outdated packages (npm outdated) are recorded by the pre-commit hook when a manifest or lockfile is staged, and at most once a day otherwise.
+
+Record with `shared/scripts/hooks/record-finding.py --severity <critical|high|medium|low|info> --kind <security|vulnerable-dependency|outdated-dependency|bug|reliability|performance|improvement|automation|debt|config|docs|other> "file[:line]: what looks wrong"`. Never write secret values, tokens or customer data here.
+
+## Entry format
+
+```
+- [ ] YYYY-MM-DD `severity` `kind` — location: what looks wrong (source)
+```
+
+Check the box when resolved or rejected, and say how in the same line. Findings from the hook are heuristics: verify before fixing.
+
+## Open findings
+
+<!-- appended below this line -->
+- [ ] 2026-12-25 `info` `improvement` — src/main.ts: console.* in service code — use the structured logger (hook:pre-commit)
+- [ ] 2026-12-25 `info` `performance` — src/store.ts: SELECT * — select only needed columns (hook:pre-commit)
+- [ ] 2026-12-25 `high` `security` — src/store.ts: SQL built by string interpolation (injection risk) (hook:pre-commit)

@@ -1,0 +1,64 @@
+{
+  "schema_version": "1.0",
+  "repository": "crm-microservice",
+  "generated_at": "2026-12-25T20:33:17Z",
+  "artifacts": [
+    {
+      "id": "CRM-001",
+      "type": "goal",
+      "status": "active",
+      "title": "CRM master data persistence and CRUD",
+      "path": "TASKS.md",
+      "parent_ids": [
+        "TASK-001"
+      ],
+      "updated_at": "2026-12-25T20:33:17Z"
+    },
+    {
+      "id": "CRM-002",
+      "type": "goal",
+      "status": "ready",
+      "title": "CRM read-only signal endpoint",
+      "path": "TASKS.md",
+      "parent_ids": [
+        "TASK-001"
+      ],
+      "updated_at": "2026-12-25T20:33:17Z"
+    },
+    {
+      "id": "CRM-003",
+      "type": "goal",
+      "status": "ready",
+      "title": "Auth and ecosystem integration",
+      "path": "TASKS.md",
+      "parent_ids": [
+        "TASK-001"
+      ],
+      "updated_at": "2026-12-25T20:33:17Z"
+    },
+    {
+      "id": "CRM-004",
+      "type": "goal",
+      "status": "ready",
+      "title": "Production readiness and monitoring",
+      "path": "TASKS.md",
+      "parent_ids": [
+        "TASK-001"
+      ],
+      "updated_at": "2026-12-25T20:33:17Z"
+    },
+    {
+      "id": "TASK-001",
+      "type": "task",
+      "status": "done",
+      "title": "CRM microservice IPS and ecosystem bootstrap",
+      "path": "docs/11_tasks/TASK-001-bootstrap-service.md",
+      "parent_ids": [],
+      "updated_at": "2026-12-25T20:33:17Z"
+    }
+  ],
+  "warnings": [
+    "Production PostgreSQL, Auth role and Vault identity must be provisioned before deployment.",
+    "Public CRM UI domain and RunLayer project mapping require owner verification."
+  ]
+}

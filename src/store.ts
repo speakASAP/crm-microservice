@@ -1,0 +1,198 @@
+import pg from "pg";
+
+const { Pool } = pg;
+
+export interface Company {
+  id: string;
+  tenantId: string;
+  brandId: string;
+  name: string;
+  registrationNumber?: string;
+  sourceUpdatedAt: string;
+}
+
+export interface Account {
+  id: string;
+  tenantId: string;
+  businessId?: string;
+  appIds: string[];
+  brandId: string;
+  environment: string;
+  companyId: string;
+  accountOwnerRef?: string;
+  lifecycleStage: string;
+  healthStatus: string;
+  healthScore?: number;
+  onboardingStatus: string;
+  planTier?: string;
+  riskLevel?: string;
+  renewalDate?: string;
+  lastCustomerSuccessTouchAt?: string;
+  contactRefs: Array<{ owner: string; ref: string; role: string }>;
+  relatedOpportunityIds: string[];
+  attributes: Record<string, unknown>;
+  sourceUpdatedAt: string;
+}
+
+export interface Opportunity {
+  id: string;
+  tenantId: string;
+  businessId?: string;
+  appId: string;
+  brandId: string;
+  environment: string;
+  accountId: string;
+  companyId: string;
+  opportunityStage: string;
+  opportunityStatus: string;
+  opportunityType: string;
+  ownerRef?: string;
+  amount?: number;
+  currency?: string;
+  probability?: number;
+  expectedCloseDate?: string;
+  contactRefs: Array<{ owner: string; ref: string; role: string }>;
+  attributes: Record<string, unknown>;
+  sourceUpdatedAt: string;
+}
+
+export class CrmStore {
+  readonly pool: pg.Pool;
+
+  constructor(databaseUrl?: string) {
+    this.pool = databaseUrl ? new Pool({ connectionString: databaseUrl }) : new Pool({
+      host: process.env.DB_HOST,
+      port: Number(process.env.DB_PORT || 5432),
+      database: process.env.DB_NAME,
+      user: process.env.DB_USER,
+      password: process.env.DB_PASSWORD
+    });
+  }
+
+  async ready(): Promise<void> {
+    await this.pool.query("SELECT 1");
+  }
+
+  async migrate(): Promise<void> {
+    await this.pool.query(`CREATE TABLE IF NOT EXISTS companies (
+      id text PRIMARY KEY,
+      tenant_id text NOT NULL,
+      brand_id text NOT NULL,
+      name text NOT NULL,
+      registration_number text,
+      source_updated_at timestamptz NOT NULL DEFAULT now()
+    )`);
+    await this.pool.query(`CREATE TABLE IF NOT EXISTS accounts (
+      id text PRIMARY KEY,
+      tenant_id text NOT NULL,
+      business_id text,
+      app_ids jsonb NOT NULL DEFAULT '[]'::jsonb,
+      brand_id text NOT NULL,
+      environment text NOT NULL DEFAULT 'production',
+      company_id text NOT NULL REFERENCES companies(id),
+      account_owner_ref text,
+      lifecycle_stage text NOT NULL,
+      health_status text NOT NULL DEFAULT 'unknown',
+      health_score integer,
+      onboarding_status text NOT NULL DEFAULT 'not_started',
+      plan_tier text,
+      risk_level text,
+      renewal_date date,
+      last_customer_success_touch_at timestamptz,
+      contact_refs jsonb NOT NULL DEFAULT '[]'::jsonb,
+      related_opportunity_ids jsonb NOT NULL DEFAULT '[]'::jsonb,
+      attributes jsonb NOT NULL DEFAULT '{}'::jsonb,
+      source_updated_at timestamptz NOT NULL DEFAULT now()
+    )`);
+    await this.pool.query(`CREATE TABLE IF NOT EXISTS opportunities (
+      id text PRIMARY KEY,
+      tenant_id text NOT NULL,
+      business_id text,
+      app_id text NOT NULL,
+      brand_id text NOT NULL,
+      environment text NOT NULL DEFAULT 'production',
+      account_id text NOT NULL REFERENCES accounts(id),
+      company_id text NOT NULL REFERENCES companies(id),
+      opportunity_stage text NOT NULL,
+      opportunity_status text NOT NULL,
+      opportunity_type text NOT NULL,
+      owner_ref text,
+      amount numeric,
+      currency text,
+      probability numeric,
+      expected_close_date date,
+      contact_refs jsonb NOT NULL DEFAULT '[]'::jsonb,
+      attributes jsonb NOT NULL DEFAULT '{}'::jsonb,
+      source_updated_at timestamptz NOT NULL DEFAULT now()
+    )`);
+  }
+
+  async createCompany(input: Omit<Company, "sourceUpdatedAt">): Promise<Company> {
+    const r = await this.pool.query(`INSERT INTO companies(id,tenant_id,brand_id,name,registration_number)
+      VALUES($1,$2,$3,$4,$5) RETURNING id,tenant_id,brand_id,name,registration_number,source_updated_at`,
+      [input.id,input.tenantId,input.brandId,input.name,input.registrationNumber ?? null]);
+    return mapCompany(r.rows[0]);
+  }
+
+  async listCompanies(): Promise<Company[]> {
+    const r = await this.pool.query(`SELECT * FROM companies ORDER BY id LIMIT 1000`);
+    return r.rows.map(mapCompany);
+  }
+
+  async createAccount(input: Omit<Account, "sourceUpdatedAt">): Promise<Account> {
+    const r = await this.pool.query(`INSERT INTO accounts(
+      id,tenant_id,business_id,app_ids,brand_id,environment,company_id,account_owner_ref,lifecycle_stage,
+      health_status,health_score,onboarding_status,plan_tier,risk_level,renewal_date,last_customer_success_touch_at,
+      contact_refs,related_opportunity_ids,attributes)
+      VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)
+      RETURNING *`, [input.id,input.tenantId,input.businessId ?? null,JSON.stringify(input.appIds),input.brandId,input.environment,
+      input.companyId,input.accountOwnerRef ?? null,input.lifecycleStage,input.healthStatus,input.healthScore ?? null,
+      input.onboardingStatus,input.planTier ?? null,input.riskLevel ?? null,input.renewalDate ?? null,
+      input.lastCustomerSuccessTouchAt ?? null,JSON.stringify(input.contactRefs),JSON.stringify(input.relatedOpportunityIds),JSON.stringify(input.attributes)]);
+    return mapAccount(r.rows[0]);
+  }
+
+  async listAccounts(filter: { tenantId?: string; appId?: string; accountId?: string; lifecycleStage?: string; cursor?: string; limit: number }): Promise<{items: Account[]; nextCursor: null|string}> {
+    const params: unknown[] = [];
+    const clauses: string[] = [];
+    if (filter.tenantId) { params.push(filter.tenantId); clauses.push(`tenant_id=$${params.length}`); }
+    if (filter.accountId) { params.push(filter.accountId); clauses.push(`id=$${params.length}`); }
+    if (filter.lifecycleStage) { params.push(filter.lifecycleStage); clauses.push(`lifecycle_stage=$${params.length}`); }
+    params.push(filter.limit + 1);
+    const where = clauses.length ? `WHERE ${clauses.join(" AND ")}` : "";
+    const r = await this.pool.query(`SELECT * FROM accounts ${where} ORDER BY id LIMIT $${params.length}`, params);
+    const items = r.rows.slice(0, filter.limit).map(mapAccount);
+    return { items, nextCursor: r.rows.length > filter.limit ? items[items.length - 1]?.id ?? null : null };
+  }
+
+  async createOpportunity(input: Omit<Opportunity, "sourceUpdatedAt">): Promise<Opportunity> {
+    const r = await this.pool.query(`INSERT INTO opportunities(
+      id,tenant_id,business_id,app_id,brand_id,environment,account_id,company_id,opportunity_stage,
+      opportunity_status,opportunity_type,owner_ref,amount,currency,probability,expected_close_date,contact_refs,attributes)
+      VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18) RETURNING *`,
+      [input.id,input.tenantId,input.businessId ?? null,input.appId,input.brandId,input.environment,input.accountId,input.companyId,
+      input.opportunityStage,input.opportunityStatus,input.opportunityType,input.ownerRef ?? null,input.amount ?? null,
+      input.currency ?? null,input.probability ?? null,input.expectedCloseDate ?? null,JSON.stringify(input.contactRefs),JSON.stringify(input.attributes)]);
+    return mapOpportunity(r.rows[0]);
+  }
+
+  async listOpportunities(filter: { tenantId?: string; appId?: string; accountId?: string; lifecycleStage?: string; limit: number }): Promise<{items: Opportunity[]; nextCursor: null|string}> {
+    const params: unknown[] = [];
+    const clauses: string[] = [];
+    if (filter.tenantId) { params.push(filter.tenantId); clauses.push(`tenant_id=$${params.length}`); }
+    if (filter.appId) { params.push(filter.appId); clauses.push(`app_id=$${params.length}`); }
+    if (filter.accountId) { params.push(filter.accountId); clauses.push(`account_id=$${params.length}`); }
+    params.push(filter.limit + 1);
+    const where = clauses.length ? `WHERE ${clauses.join(" AND ")}` : "";
+    const r = await this.pool.query(`SELECT * FROM opportunities ${where} ORDER BY id LIMIT $${params.length}`, params);
+    const items = r.rows.slice(0, filter.limit).map(mapOpportunity);
+    return { items, nextCursor: r.rows.length > filter.limit ? items[items.length - 1]?.id ?? null : null };
+  }
+
+  async close(): Promise<void> { await this.pool.end(); }
+}
+
+function iso(value: unknown): string { return value instanceof Date ? value.toISOString() : String(value); }
+function mapCompany(r: Record<string, any>): Company { return { id:r.id,tenantId:r.tenant_id,brandId:r.brand_id,name:r.name,registrationNumber:r.registration_number ?? undefined,sourceUpdatedAt:iso(r.source_updated_at) }; }
+function mapAccount(r: Record<string, any>): Account { return { id:r.id,tenantId:r.tenant_id,businessId:r.business_id ?? undefined,appIds:r.app_ids ?? [],brandId:r.brand_id,environment:r.environment,companyId:r.company_id,accountOwnerRef:r.account_owner_ref ?? undefined,lifecycleStage:r.lifecycle_stage,healthStatus:r.health_status,healthScore:r.health_score ?? undefined,onboardingStatus:r.onboarding_status,planTier:r.plan_tier ?? undefined,riskLevel:r.risk_level ?? undefined,renewalDate:r.renewal_date ? String(r.renewal_date).slice(0,10) : undefined,lastCustomerSuccessTouchAt:r.last_customer_success_touch_at ? iso(r.last_customer_success_touch_at) : undefined,contactRefs:r.contact_refs ?? [],relatedOpportunityIds:r.related_opportunity_ids ?? [],attributes:r.attributes ?? {},sourceUpdatedAt:iso(r.source_updated_at) }; }
+function mapOpportunity(r: Record<string, any>): Opportunity { return { id:r.id,tenantId:r.tenant_id,businessId:r.business_id ?? undefined,appId:r.app_id,brandId:r.brand_id,environment:r.environment,accountId:r.account_id,companyId:r.company_id,opportunityStage:r.opportunity_stage,opportunityStatus:r.opportunity_status,opportunityType:r.opportunity_type,ownerRef:r.owner_ref ?? undefined,amount:r.amount === null || r.amount === undefined ? undefined : Number(r.amount),currency:r.currency ?? undefined,probability:r.probability === null || r.probability === undefined ? undefined : Number(r.probability),expectedCloseDate:r.expected_close_date ? String(r.expected_close_date).slice(0,10) : undefined,contactRefs:r.contact_refs ?? [],attributes:r.attributes ?? {},sourceUpdatedAt:iso(r.source_updated_at) }; }

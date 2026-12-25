@@ -1,0 +1,29 @@
+{
+  "schema_version": "1.0",
+  "repository": "crm-microservice",
+  "service": {
+    "name": "crm-microservice",
+    "kind": "service",
+    "lifecycle": "pilot",
+    "deployment": "kubernetes"
+  },
+  "planning": {
+    "status": "active",
+    "active_goal_ids": ["CRM-001"],
+    "next_ready_goal_ids": ["CRM-002", "CRM-003", "CRM-004"],
+    "blocked_goal_ids": [],
+    "active_workstream_ids": [],
+    "last_updated_at": "2026-12-25T20:33:17Z"
+  },
+  "delivery": {
+    "last_validation_id": "TASK-001",
+    "last_validation_status": "validated",
+    "validation_debt_count": 0,
+    "last_deployment_commit": null
+  },
+  "collection": {
+    "profile": "service",
+    "artifact_index": "docs/registry/ARTIFACT_INDEX.json",
+    "status_source": "human-and-agent-maintained"
+  }
+}

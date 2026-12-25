@@ -1,0 +1,195 @@
+{
+  "schemaVersion": 1,
+  "profile": "runtime-service",
+  "project": {
+    "name": "crm-microservice",
+    "repository": "https://github.com/speakASAP/crm-microservice"
+  },
+  "standard": {
+    "repository": "https://github.com/speakASAP/intent-preservation-system",
+    "revision": "635c2d9aed3b2a1cf4043809205b81c4b84f433d"
+  },
+  "artifacts": {
+    "readme": "README.md",
+    "business": "BUSINESS.md",
+    "system": "SYSTEM.md",
+    "agents": "AGENTS.md",
+    "operations": "AGENT_OPERATIONS.md",
+    "claude": "CLAUDE.md",
+    "tasks": "TASKS.md",
+    "state": "STATE.json",
+    "constitution": "docs/00_constitution/CONSTITUTION.md",
+    "vision": "docs/01_vision/VISION.md",
+    "integrationContract": "docs/06_architecture/INTEGRATION_CONTRACT.md",
+    "projectInvariants": "docs/17_governance/PROJECT_INVARIANTS.md",
+    "validationDebt": "docs/orchestrator/VALIDATION_DEBT.md",
+    "bootstrapTask": "docs/11_tasks/TASK-001-bootstrap-service.md",
+    "bootstrapGoalImpact": "docs/22_goal_impact/GOAL-IMPACT-TASK-001.md",
+    "bootstrapExecutionPlan": "docs/21_execution_plans/EP-TASK-001-bootstrap-service.md",
+    "bootstrapValidation": "docs/12_validation/VAL-TASK-001-bootstrap-service.md"
+  },
+  "integrationReview": [
+    {
+      "capability": "auth",
+      "component": "auth-microservice",
+      "decision": "required",
+      "reason": "Authenticated operator/API identity and canonical service identity are required",
+      "contract": "Auth validation contract",
+      "configuration": "AUTH_SERVICE_URL and role mapping",
+      "failureMode": "401/403 on missing or invalid identity",
+      "validation": "Auth validation tests"
+    },
+    {
+      "capability": "postgres",
+      "component": "db-server-postgres",
+      "decision": "required",
+      "reason": "CRM master data requires durable PostgreSQL persistence",
+      "contract": "PostgreSQL repositories and migrations",
+      "configuration": "DB_* or DATABASE_URL",
+      "failureMode": "Fail readiness or return stable persistence failure",
+      "validation": "PostgreSQL migration and store tests"
+    },
+    {
+      "capability": "redis",
+      "component": "db-server-redis",
+      "decision": "not-applicable",
+      "reason": "CRM v1 has no cache or distributed lock dependency",
+      "contract": "N/A",
+      "configuration": "N/A",
+      "failureMode": "N/A",
+      "validation": "N/A"
+    },
+    {
+      "capability": "logging",
+      "component": "logging-microservice",
+      "decision": "required",
+      "reason": "Runtime services emit structured logs",
+      "contract": "Structured JSON logging contract",
+      "configuration": "LOGGING_SERVICE_URL and LOGGING_SERVICE_TOKEN",
+      "failureMode": "Log locally and report unavailable remote sink",
+      "validation": "Structured log tests"
+    },
+    {
+      "capability": "notifications",
+      "component": "notifications-microservice",
+      "decision": "not-applicable",
+      "reason": "CRM does not send provider notifications",
+      "contract": "N/A",
+      "configuration": "N/A",
+      "failureMode": "N/A",
+      "validation": "N/A"
+    },
+    {
+      "capability": "ai",
+      "component": "ai-microservice",
+      "decision": "not-applicable",
+      "reason": "CRM v1 has no AI inference dependency",
+      "contract": "N/A",
+      "configuration": "N/A",
+      "failureMode": "N/A",
+      "validation": "N/A"
+    },
+    {
+      "capability": "payments",
+      "component": "payments-microservice",
+      "decision": "not-applicable",
+      "reason": "CRM does not own payment truth",
+      "contract": "N/A",
+      "configuration": "N/A",
+      "failureMode": "N/A",
+      "validation": "N/A"
+    },
+    {
+      "capability": "catalog",
+      "component": "catalog-microservice",
+      "decision": "not-applicable",
+      "reason": "CRM does not own product/catalog truth",
+      "contract": "N/A",
+      "configuration": "N/A",
+      "failureMode": "N/A",
+      "validation": "N/A"
+    },
+    {
+      "capability": "orders",
+      "component": "orders-microservice",
+      "decision": "not-applicable",
+      "reason": "CRM v1 does not consume order truth",
+      "contract": "N/A",
+      "configuration": "N/A",
+      "failureMode": "N/A",
+      "validation": "N/A"
+    },
+    {
+      "capability": "warehouse",
+      "component": "warehouse-microservice",
+      "decision": "not-applicable",
+      "reason": "CRM v1 does not own stock/inventory",
+      "contract": "N/A",
+      "configuration": "N/A",
+      "failureMode": "N/A",
+      "validation": "N/A"
+    },
+    {
+      "capability": "invoices",
+      "component": "invoices-microservice",
+      "decision": "not-applicable",
+      "reason": "CRM v1 does not own invoice truth",
+      "contract": "N/A",
+      "configuration": "N/A",
+      "failureMode": "N/A",
+      "validation": "N/A"
+    },
+    {
+      "capability": "object-storage",
+      "component": "minio-microservice",
+      "decision": "not-applicable",
+      "reason": "CRM v1 stores structured data only",
+      "contract": "N/A",
+      "configuration": "N/A",
+      "failureMode": "N/A",
+      "validation": "N/A"
+    },
+    {
+      "capability": "event-bus",
+      "component": "RabbitMQ",
+      "decision": "not-applicable",
+      "reason": "CRM v1 uses synchronous read/write APIs; event integration remains future scope",
+      "contract": "N/A",
+      "configuration": "N/A",
+      "failureMode": "N/A",
+      "validation": "N/A"
+    },
+    {
+      "capability": "docs-rag",
+      "component": "docs-rag-microservice",
+      "decision": "required",
+      "reason": "Project documentation must be discoverable",
+      "contract": "Direct Git repository ingestion",
+      "configuration": "ecosystem repository catalog",
+      "failureMode": "Git remains authoritative",
+      "validation": "Distinctive repo phrase resolves to crm-microservice"
+    },
+    {
+      "capability": "monitoring",
+      "component": "monitoring-microservice",
+      "decision": "required",
+      "reason": "Runtime health must be observable",
+      "contract": "GET /health and /readyz plus Kubernetes probes",
+      "configuration": "Deployment/service metadata",
+      "failureMode": "Readiness blocks unhealthy rollout",
+      "validation": "Health and readiness smoke"
+    },
+    {
+      "capability": "backups",
+      "component": "backups-microservice",
+      "decision": "required",
+      "reason": "CRM PostgreSQL master data requires backup ownership",
+      "contract": "PostgreSQL backup policy",
+      "configuration": "database credentials and backup schedule",
+      "failureMode": "Document/reject unsupported backup path",
+      "validation": "Backup restore evidence"
+    }
+  ],
+  "businessPlane": "exempt",
+  "businessPlaneRationale": "Internal B2B CRM control-plane data used by customer-success and campaign segmentation; the repository has no standalone commercial landing requirement in this pilot slice."
+}
