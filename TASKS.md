@@ -18,6 +18,7 @@
 ## Completed
 
 - 2026-12-25 repository and ecosystem identity scaffolded.
+- 2026-12-25 runtime, PostgreSQL integration, Auth roles and Marketing signal pair deployed.
 
 ## Handoff
 

@@ -10,16 +10,15 @@
   "planning": {
     "status": "active",
     "active_goal_ids": [
-      "CRM-001"
-    ],
-    "next_ready_goal_ids": [
+      "CRM-001",
       "CRM-002",
       "CRM-003",
       "CRM-004"
     ],
+    "next_ready_goal_ids": [],
     "blocked_goal_ids": [],
     "active_workstream_ids": [],
-    "last_updated_at": "2026-12-25T20:33:17Z"
+    "last_updated_at": "2026-12-25T20:58:17Z"
   },
   "delivery": {
     "last_validation_id": "TASK-001",
