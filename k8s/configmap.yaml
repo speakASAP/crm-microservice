@@ -20,4 +20,4 @@ data:
   AUTH_VALIDATE_TIMEOUT_MS: "5000"
   LOGGING_SERVICE_URL: "http://logging-microservice.statex-apps.svc.cluster.local:3367"
   LOGGING_SERVICE_PATH: "/api/logs"
-    CRM_SERVICE_ROLES: "internal:crm-microservice:operator,internal:crm-microservice:signal-read"
+  CRM_SERVICE_ROLES: "internal:crm-microservice:operator,internal:crm-microservice:signal-read"
