@@ -135,7 +135,7 @@ export class CrmStore {
   }
 
   async listCompanies(): Promise<Company[]> {
-    const r = await this.pool.query(`SELECT * FROM companies ORDER BY id LIMIT 1000`);
+    const r = await this.pool.query(`SELECT id, tenant_id, brand_id, name, registration_number, source_updated_at FROM companies ORDER BY id LIMIT 1000`);
     return r.rows.map(mapCompany);
   }
 
@@ -153,14 +153,14 @@ export class CrmStore {
   }
 
   async listAccounts(filter: { tenantId?: string; appId?: string; accountId?: string; lifecycleStage?: string; cursor?: string; limit: number }): Promise<{items: Account[]; nextCursor: null|string}> {
-    const params: unknown[] = [];
-    const clauses: string[] = [];
-    if (filter.tenantId) { params.push(filter.tenantId); clauses.push(`tenant_id=$${params.length}`); }
-    if (filter.accountId) { params.push(filter.accountId); clauses.push(`id=$${params.length}`); }
-    if (filter.lifecycleStage) { params.push(filter.lifecycleStage); clauses.push(`lifecycle_stage=$${params.length}`); }
-    params.push(filter.limit + 1);
-    const where = clauses.length ? `WHERE ${clauses.join(" AND ")}` : "";
-    const r = await this.pool.query(`SELECT * FROM accounts ${where} ORDER BY id LIMIT $${params.length}`, params);
+    const r = await this.pool.query(`SELECT id, tenant_id, business_id, app_ids, brand_id, environment, company_id,
+      account_owner_ref, lifecycle_stage, health_status, health_score, onboarding_status, plan_tier, risk_level,
+      renewal_date, last_customer_success_touch_at, contact_refs, related_opportunity_ids, attributes, source_updated_at
+      FROM accounts
+      WHERE ($1::text IS NULL OR tenant_id=$1)
+        AND ($2::text IS NULL OR id=$2)
+        AND ($3::text IS NULL OR lifecycle_stage=$3)
+      ORDER BY id LIMIT $4`, [filter.tenantId ?? null, filter.accountId ?? null, filter.lifecycleStage ?? null, filter.limit + 1]);
     const items = r.rows.slice(0, filter.limit).map(mapAccount);
     return { items, nextCursor: r.rows.length > filter.limit ? items[items.length - 1]?.id ?? null : null };
   }
@@ -177,14 +177,14 @@ export class CrmStore {
   }
 
   async listOpportunities(filter: { tenantId?: string; appId?: string; accountId?: string; lifecycleStage?: string; limit: number }): Promise<{items: Opportunity[]; nextCursor: null|string}> {
-    const params: unknown[] = [];
-    const clauses: string[] = [];
-    if (filter.tenantId) { params.push(filter.tenantId); clauses.push(`tenant_id=$${params.length}`); }
-    if (filter.appId) { params.push(filter.appId); clauses.push(`app_id=$${params.length}`); }
-    if (filter.accountId) { params.push(filter.accountId); clauses.push(`account_id=$${params.length}`); }
-    params.push(filter.limit + 1);
-    const where = clauses.length ? `WHERE ${clauses.join(" AND ")}` : "";
-    const r = await this.pool.query(`SELECT * FROM opportunities ${where} ORDER BY id LIMIT $${params.length}`, params);
+    const r = await this.pool.query(`SELECT id, tenant_id, business_id, app_id, brand_id, environment, account_id,
+      company_id, opportunity_stage, opportunity_status, opportunity_type, owner_ref, amount, currency,
+      probability, expected_close_date, contact_refs, attributes, source_updated_at
+      FROM opportunities
+      WHERE ($1::text IS NULL OR tenant_id=$1)
+        AND ($2::text IS NULL OR app_id=$2)
+        AND ($3::text IS NULL OR account_id=$3)
+      ORDER BY id LIMIT $4`, [filter.tenantId ?? null, filter.appId ?? null, filter.accountId ?? null, filter.limit + 1]);
     const items = r.rows.slice(0, filter.limit).map(mapOpportunity);
     return { items, nextCursor: r.rows.length > filter.limit ? items[items.length - 1]?.id ?? null : null };
   }

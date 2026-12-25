@@ -15,7 +15,7 @@ export interface StoreLike {
 }
 
 function log(event: string, fields: Record<string, unknown> = {}): void {
-  console.log(JSON.stringify({ event, timestamp: new Date().toISOString(), service: "crm-microservice", ...fields }));
+  process.stdout.write(JSON.stringify({ event, timestamp: new Date().toISOString(), service: "crm-microservice", ...fields }) + "\n");
 }
 
 async function verifyServiceAuth(req: Request, allowedRoles: string[]): Promise<void> {

@@ -2,7 +2,7 @@
 
 ## Active
 
-- CRM bootstrap and runtime implementation.
+- CRM bootstrap and runtime implementation — source runtime and first contract implementation complete; production rollout pending infrastructure verification.
 
 ## Ready next
 
