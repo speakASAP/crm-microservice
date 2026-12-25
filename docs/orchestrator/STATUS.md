@@ -32,3 +32,9 @@
 - `/readyz` returned `{"status":"ready","checks":{"postgresql":"up"}}`.
 - The Marketing pair returned HTTP 200 from `/marketing/account-signals`.
 - Collection and item CRUD implementation is covered by 7/7 node:test cases.
+
+## 2026-12-25 CRM structured logging wiring
+
+- Added redacted structured stdout and forwarding to `logging-microservice` `/api/logs`.
+- Added `LOGGING_SERVICE_URL`, `LOGGING_SERVICE_PATH` and Vault-backed `LOGGING_SERVICE_TOKEN` wiring.
+- Validation: build passed; 7/7 node:test cases passed.

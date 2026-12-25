@@ -1,6 +1,7 @@
 import "dotenv/config";
 import express, { NextFunction, Request, Response } from "express";
 import { CrmStore, Account, Opportunity, Company } from "./store.js";
+import { logDecision } from "./logger.js";
 
 export interface StoreLike {
   ready(): Promise<void>;
@@ -246,7 +247,7 @@ export function createApp(store: StoreLike): express.Express {
   });
 
   app.use((error: any, _req: Request, res: Response, _next: NextFunction) => {
-    log("crm_request_failed", { reason: error?.message || "internal_error" });
+    logDecision("crm_request_failed", { reason: error?.message || "internal_error" });
     res.status(500).json({ error: "internal_error", message: "CRM operation failed." });
   });
   return app;
@@ -255,12 +256,12 @@ export function createApp(store: StoreLike): express.Express {
 if (process.env.NODE_ENV !== "test") {
   const port = positiveInteger(process.env.PORT, 4801, 65535);
   const store = new CrmStore(process.env.DATABASE_URL || undefined);
-  await store.migrate().catch(error => log("crm_migration_failed", { reason: error instanceof Error ? error.message : "unknown" }));
+  await store.migrate().catch(error => logDecision("crm_migration_failed", { reason: error instanceof Error ? error.message : "unknown" }));
   const app = createApp(store);
-  app.listen(port, () => log("service_started", { port }));
+  app.listen(port, () => logDecision("service_started", { port }));
 
   function shutdown(signal: string): void {
-    log("service_stopping", { signal });
+    logDecision("service_stopping", { signal });
     void store.close().finally(() => process.exit(0));
   }
   process.once("SIGTERM", () => shutdown("SIGTERM"));
