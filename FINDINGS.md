@@ -19,6 +19,6 @@ Check the box when resolved or rejected, and say how in the same line. Findings 
 ## Open findings
 
 <!-- appended below this line -->
-- [ ] 2026-12-25 `info` `improvement` — src/main.ts: console.* in service code — use the structured logger (hook:pre-commit)
-- [ ] 2026-12-25 `info` `performance` — src/store.ts: SELECT * — select only needed columns (hook:pre-commit)
-- [ ] 2026-12-25 `high` `security` — src/store.ts: SQL built by string interpolation (injection risk) (hook:pre-commit)
+- [x] 2026-12-25 `info` `improvement` — src/main.ts: console.* in service code — use the structured logger (hook:pre-commit) — resolved 2026-12-25: structured JSON stdout logging replaced console output
+- [x] 2026-12-25 `info` `performance` — src/store.ts: SELECT * — select only needed columns (hook:pre-commit) — resolved 2026-12-25: explicit account/company/opportunity column lists used
+- [x] 2026-12-25 `high` `security` — src/store.ts: SQL built by string interpolation (injection risk) (hook:pre-commit) — resolved 2026-12-25: fixed parameterized SQL and bind parameters used
