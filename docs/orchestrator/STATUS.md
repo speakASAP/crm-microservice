@@ -23,3 +23,12 @@
 - Added PATCH and DELETE behavior with 404/409 safety and operator Auth role enforcement.
 - Added account/opportunity collection pagination envelopes.
 - Validation: build passed; 7/7 node:test cases passed.
+
+## 2026-12-25 CRM CRUD rollout
+
+- Commit `1a9329f` deployed as `localhost:5000/crm-microservice:1a9329f`.
+- Pod `crm-microservice-6c464ffcfc-29rb5` started at `2026-12-25T21:15:56Z` and is Running/ready.
+- `/health` returned `{"status":"ok","service":"crm-microservice"}`.
+- `/readyz` returned `{"status":"ready","checks":{"postgresql":"up"}}`.
+- The Marketing pair returned HTTP 200 from `/marketing/account-signals`.
+- Collection and item CRUD implementation is covered by 7/7 node:test cases.
