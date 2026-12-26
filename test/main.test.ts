@@ -125,3 +125,45 @@ test("account and opportunity collections return stable envelopes", async () => 
   assert.equal(opportunityBody.nextCursor, null);
   await server.close();
 });
+
+test("signal cursor pages across accounts and opportunities with one shared limit", async () => {
+  process.env.CRM_REQUIRE_AUTH = "false";
+  const account = await fakeStore.getAccount("acct-1");
+  const opportunity = await fakeStore.getOpportunity("opp-1");
+  const page = (rows: any[], filter: any) => {
+    assert.equal(filter.tenantId, "tenant-1");
+    assert.equal(filter.appId, "runlayer");
+    assert.equal(filter.brandId, "statex");
+    assert.equal(filter.businessId, "business-1");
+    assert.equal(filter.environment, "test");
+    const remaining = rows.filter(row => !filter.cursor || row.id > filter.cursor);
+    const items = remaining.slice(0, filter.limit);
+    return { items, nextCursor: remaining.length > filter.limit ? items[items.length - 1].id : null };
+  };
+  const store = {
+    ...fakeStore,
+    listAccounts: async (filter: any) => page([account, { ...account, id: "acct-2" }], filter),
+    listOpportunities: async (filter: any) => page([opportunity, { ...opportunity, id: "opp-2" }], filter)
+  };
+  const server = await listen(createApp(store));
+  try {
+    const scope = "tenantId=tenant-1&appId=runlayer&brandId=statex&businessId=business-1&environment=test";
+    const seen: string[] = [];
+    let cursor: string | null = null;
+    for (let i = 0; i < 5; i++) {
+      const response = await fetch(`${server.baseUrl}/marketing/account-signals?${scope}&limit=1${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`);
+      assert.equal(response.status, 200);
+      const body = await response.json() as any;
+      assert.equal(body.items.length, 1);
+      seen.push(body.items[0].opportunityId || body.items[0].accountId);
+      cursor = body.nextCursor;
+      if (!cursor) break;
+    }
+    assert.equal(cursor, null);
+    assert.deepEqual(seen, ["acct-1", "acct-2", "opp-1", "opp-2"]);
+    const invalid = await fetch(`${server.baseUrl}/marketing/account-signals?${scope}&cursor=invalid`);
+    assert.equal(invalid.status, 400);
+  } finally {
+    await server.close();
+  }
+});

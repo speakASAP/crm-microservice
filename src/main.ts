@@ -15,12 +15,12 @@ export interface StoreLike {
   getAccount(id: string): Promise<Account | null>;
   updateAccount(id: string, patch: any): Promise<Account | null>;
   deleteAccount(id: string): Promise<"deleted" | "not_found" | "referenced">;
-  listAccounts(filter: { tenantId?: string; appId?: string; accountId?: string; lifecycleStage?: string; cursor?: string; limit: number }): Promise<{items: Account[]; nextCursor: string|null}>;
+  listAccounts(filter: { tenantId?: string; appId?: string; brandId?: string; businessId?: string; environment?: string; accountId?: string; lifecycleStage?: string; cursor?: string; limit: number }): Promise<{items: Account[]; nextCursor: string|null}>;
   createOpportunity(input: Omit<Opportunity,"sourceUpdatedAt">): Promise<Opportunity>;
   getOpportunity(id: string): Promise<Opportunity | null>;
   updateOpportunity(id: string, patch: any): Promise<Opportunity | null>;
   deleteOpportunity(id: string): Promise<"deleted" | "not_found">;
-  listOpportunities(filter: { tenantId?: string; appId?: string; accountId?: string; lifecycleStage?: string; limit: number }): Promise<{items: Opportunity[]; nextCursor: string|null}>;
+  listOpportunities(filter: { tenantId?: string; appId?: string; brandId?: string; businessId?: string; environment?: string; accountId?: string; lifecycleStage?: string; cursor?: string; limit: number }): Promise<{items: Opportunity[]; nextCursor: string|null}>;
   close(): Promise<void>;
 }
 
@@ -62,7 +62,24 @@ function requireServiceAuth(allowedRoles: string[]) {
 
 function positiveInteger(value: unknown, fallback: number, max = 1000): number {
   const n = typeof value === "string" ? Number(value) : typeof value === "number" ? value : NaN;
-  return Number.isFinite(n) && n > 0 ? Math.min(Math.floor(n), max) : fallback;
+  return Number.isFinite(n) && n >= 1 ? Math.min(Math.floor(n), max) : fallback;
+}
+
+type SignalCursor = { phase: "accounts" | "opportunities"; after: string | null };
+
+function encodeSignalCursor(cursor: SignalCursor): string {
+  return Buffer.from(JSON.stringify(cursor)).toString("base64url");
+}
+
+function decodeSignalCursor(value: string): SignalCursor | undefined {
+  try {
+    const raw = Buffer.from(value, "base64url");
+    if (raw.toString("base64url") !== value) return undefined;
+    const cursor = JSON.parse(raw.toString("utf8"));
+    if ((cursor.phase !== "accounts" && cursor.phase !== "opportunities") ||
+        (!(typeof cursor.after === "string" && cursor.after.length > 0) && !(cursor.phase === "opportunities" && cursor.after === null))) return undefined;
+    return cursor as SignalCursor;
+  } catch { return undefined; }
 }
 
 function accountSignal(account: Account) {
@@ -208,7 +225,7 @@ export function createApp(store: StoreLike): express.Express {
 
   app.get("/opportunities", requireServiceAuth(["internal:crm-microservice:operator"]), async (req, res) => {
     const limit=typeof req.query.limit === "string" && Number(req.query.limit)>0 ? Math.min(Number(req.query.limit),1000) : 100;
-    const result=await store.listOpportunities({ tenantId:typeof req.query.tenantId === "string" ? req.query.tenantId : undefined, appId:typeof req.query.appId === "string" ? req.query.appId : undefined, accountId:typeof req.query.accountId === "string" ? req.query.accountId : undefined, lifecycleStage:typeof req.query.lifecycleStage === "string" ? req.query.lifecycleStage : undefined, limit });
+    const result=await store.listOpportunities({ tenantId:typeof req.query.tenantId === "string" ? req.query.tenantId : undefined, appId:typeof req.query.appId === "string" ? req.query.appId : undefined, accountId:typeof req.query.accountId === "string" ? req.query.accountId : undefined, lifecycleStage:typeof req.query.lifecycleStage === "string" ? req.query.lifecycleStage : undefined, cursor:typeof req.query.cursor === "string" ? req.query.cursor : undefined, limit });
     res.json({ items:result.items, nextCursor:result.nextCursor });
   });
   app.get("/opportunities/:id", requireServiceAuth(["internal:crm-microservice:operator"]), async (req, res) => {
@@ -232,18 +249,29 @@ export function createApp(store: StoreLike): express.Express {
     const tenantId = typeof req.query.tenantId === "string" ? req.query.tenantId : undefined;
     const appId = typeof req.query.appId === "string" ? req.query.appId : undefined;
     const brandId = typeof req.query.brandId === "string" ? req.query.brandId : undefined;
+    const businessId = typeof req.query.businessId === "string" ? req.query.businessId : undefined;
+    const environment = typeof req.query.environment === "string" ? req.query.environment : undefined;
     const accountId = typeof req.query.accountId === "string" ? req.query.accountId : undefined;
     const lifecycleStage = typeof req.query.lifecycleStage === "string" ? req.query.lifecycleStage : undefined;
     if (!tenantId || !appId || !brandId) return res.status(400).json({ error: "invalid_scope", message: "tenantId, appId and brandId are required." });
     const limit = positiveInteger(req.query.limit, 100, 1000);
-    const accounts = await store.listAccounts({ tenantId, appId, accountId, lifecycleStage, cursor: typeof req.query.cursor === "string" ? req.query.cursor : undefined, limit });
-    const opportunities = await store.listOpportunities({ tenantId, appId, accountId, lifecycleStage, limit });
-    const items = [...accounts.items.map(accountSignal), ...opportunities.items.map(opportunitySignal)].filter(item => {
-      if ("brandId" in item && item.brandId !== brandId) return false;
-      return true;
-    });
-    const schemaName = "marketing.crm_account_signals.v1";
-    res.json({ schemaVersion: schemaName, items, nextCursor: accounts.nextCursor ?? opportunities.nextCursor });
+    const cursor = typeof req.query.cursor === "string" ? decodeSignalCursor(req.query.cursor) : undefined;
+    if (req.query.cursor !== undefined && !cursor) return res.status(400).json({ error: "invalid_cursor", message: "Invalid signal cursor." });
+    const scope = { tenantId, appId, brandId, businessId, environment, accountId, lifecycleStage };
+    const items: Array<ReturnType<typeof accountSignal> | ReturnType<typeof opportunitySignal>> = [];
+    if (!cursor || cursor.phase === "accounts") {
+      const accounts = await store.listAccounts({ ...scope, cursor: cursor?.after ?? undefined, limit });
+      items.push(...accounts.items.map(accountSignal));
+      if (accounts.nextCursor) return res.json({ schemaVersion: "marketing.crm_account_signals.v1", items, nextCursor: encodeSignalCursor({ phase: "accounts", after: accounts.nextCursor }) });
+    }
+    const remaining = limit - items.length;
+    const opportunities = await store.listOpportunities({ ...scope, cursor: cursor?.phase === "opportunities" ? cursor.after ?? undefined : undefined, limit: Math.max(remaining, 1) });
+    if (remaining === 0) {
+      return res.json({ schemaVersion: "marketing.crm_account_signals.v1", items, nextCursor: opportunities.items.length ? encodeSignalCursor({ phase: "opportunities", after: null }) : null });
+    }
+    items.push(...opportunities.items.map(opportunitySignal));
+    const nextCursor = opportunities.nextCursor ? encodeSignalCursor({ phase: "opportunities", after: opportunities.nextCursor }) : null;
+    return res.json({ schemaVersion: "marketing.crm_account_signals.v1", items, nextCursor });
   });
 
   app.use((error: any, _req: Request, res: Response, _next: NextFunction) => {

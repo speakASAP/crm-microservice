@@ -1,4 +1,12 @@
 
+## 2026-12-26 CRM signal scope and pagination remediation
+
+- Implemented scoped account/opportunity keyset pagination in an isolated worktree; the shared page limit applies across both signal types and invalid cursors fail closed.
+- Validation: `npm run build`; CRM `npm test` against a disposable, loopback-only PostgreSQL 16 container using synthetic data; Marketing CRM consumer tests with mocked sources.
+- Intent compliance: CRM remains the owner of account and opportunity signals; Auth and Leads remain the owners of identity, contact and consent; no campaign execution or notification delivery was performed.
+- [MISSING: owner confirmation for live database migration apply] CRM runs `migrate()` at startup. Do not merge or deploy this code to production until the live database migration gate is resolved. No production data was modified.
+- Non-empty end-to-end Marketing-to-CRM interoperability and full PostgreSQL CRUD validation remain open; mocked Marketing consumer tests are not integration evidence.
+
 ## 2026-12-25 CRM runtime and Marketing signal activation
 
 - Commit `6968017` deployed as `localhost:5000/crm-microservice:6968017`.
