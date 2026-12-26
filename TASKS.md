@@ -2,15 +2,15 @@
 
 ## Active
 
-- CRM signal scope and pagination remediation and synthetic interoperability validation are in branch copilot/crm-signal-scope-pagination (head f94f680); production has not received the fix.
+- Owner approved the CRM startup schema SQL and deployment on 2026-12-26; integrate the signal fix and verify the rollout.
 
 ## Ready next
 
-- After the live database migration gate is resolved, integrate the signal fix and verify the actual rollout and live pair readiness. Synthetic Marketing interoperability and PostgreSQL CRUD checks have passed; they do not prove production behavior.
+- Deploy the validated CRM signal fix and verify image identity, readiness and the authenticated Marketing pair without creating production records or executing campaigns.
 
 ## Blocked
 
-- [MISSING: owner confirmation for live database migration apply] CRM runs schema-creation SQL on startup; no production deployment of the fix has been initiated.
+- Real campaigns, production test data and public CRM exposure require their separate owner approvals.
 
 ## Completed
 

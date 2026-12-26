@@ -6,7 +6,7 @@
 - A separate disposable-PostgreSQL HTTP smoke check passed company/account/opportunity create, read, update and delete, persistence across connections, and foreign-key conflict checks.
 - The opt-in interoperability test uses Marketing's real source consumer against non-empty, cursor-paginated CRM HTTP responses; Auth and recipient data are synthetic fixtures. An anonymous signal request is rejected.
 - Intent compliance: CRM remains the owner of account and opportunity signals; Auth and Leads remain the owners of identity, contact and consent; no campaign execution or notification delivery was performed.
-- [MISSING: owner confirmation for live database migration apply] CRM runs `migrate()` at startup. Do not merge or deploy this code to production until the live database migration gate is resolved. No production data was modified.
+- On 2026-12-26 the owner explicitly authorized CRM startup schema SQL and deployment. The approval does not authorize creating production test records, exposing CRM publicly, or running campaigns.
 - Live Marketing-to-CRM interoperability and full production PostgreSQL CRUD validation remain open; the synthetic test is not evidence about real identities or production data.
 
 ## 2026-12-25 CRM runtime and Marketing signal activation
