@@ -1,5 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createServer } from "node:http";
+import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import { createApp } from "../src/main.js";
 import { CrmStore } from "../src/store.js";
 
@@ -78,4 +81,54 @@ test("PostgreSQL signal pages respect scope and cursor across record types", { s
   assert.equal(fractionalBody.items.length, 4);
   assert.deepEqual(filteredBody.items.map(item => item.accountId), ["acct-b"]);
   assert.equal(filteredBody.nextCursor, null);
+
+  await t.test("Marketing resolves non-empty CRM signals through authenticated HTTP", { skip: !process.env.CRM_MARKETING_PROJECT_ROOT }, async child => {
+    const auth = createServer((req, res) => {
+      let body = "";
+      req.setEncoding("utf8");
+      req.on("data", chunk => { body += chunk; });
+      req.on("end", () => {
+        const valid = req.method === "POST" && req.url === "/auth/validate" && JSON.parse(body).token === "fixture-crm-token";
+        res.writeHead(valid ? 200 : 401, { "content-type": "application/json" });
+        res.end(JSON.stringify({ valid, user: { roles: ["internal:crm-microservice:signal-read"] } }));
+      });
+    }).listen(0, "127.0.0.1");
+    await new Promise<void>(resolve => auth.once("listening", resolve));
+    child.after(() => new Promise<void>((resolve, reject) => auth.close(error => error ? reject(error) : resolve())));
+    const authAddress = auth.address();
+    assert.ok(authAddress && typeof authAddress === "object");
+    const settings: Record<string, string> = {
+      CRM_REQUIRE_AUTH: "true",
+      AUTH_SERVICE_URL: `http://127.0.0.1:${authAddress.port}`,
+      CRM_ACCOUNT_SERVICE_URL: `http://127.0.0.1:${address.port}`,
+      CRM_ACCOUNT_SERVICE_TOKEN: "fixture-crm-token",
+      CRM_ACCOUNT_SIGNAL_LIMIT: "1",
+      CRM_ACCOUNT_SIGNAL_MAX_PAGES: "10",
+      CRM_ACCOUNT_SIGNAL_MAX_AGE_SECONDS: "3600",
+      MARKETING_USE_TEST_RECIPIENT_FIXTURES: "true"
+    };
+    const previous = Object.fromEntries(Object.keys(settings).map(key => [key, process.env[key]]));
+    Object.assign(process.env, settings);
+    child.after(() => {
+      for (const [key, value] of Object.entries(previous)) {
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
+      }
+    });
+    const anonymous = await fetch(`${base}?${scope}`);
+    assert.equal(anonymous.status, 401);
+    const moduleUrl = pathToFileURL(resolve(process.env.CRM_MARKETING_PROJECT_ROOT!, "src/sources.ts")).href;
+    const imported = await import(moduleUrl);
+    const marketing = imported.resolveSegmentRecipients ? imported : imported.default;
+    marketing.setTestRecipientFixtureProviderForTest(() => [
+      { id: "fixture", owner: "auth", email: "fixture@example.invalid", preferredChannel: "email", fallbackChannels: [], consent: { marketing: true, unsubscribed: false } },
+      { id: "other", owner: "auth", email: "other@example.invalid", preferredChannel: "email", fallbackChannels: [], consent: { marketing: true, unsubscribed: false } }
+    ]);
+    child.after(() => marketing.setTestRecipientFixtureProviderForTest(undefined));
+    const segment = { segmentId: "synthetic-segment", sourceTypes: ["crm_accounts", "auth_users"], rules: {} };
+    const campaign = { campaignId: "synthetic-campaign", tenantId: "tenant", appId: "app", brandId: "brand", businessId: "business", environment: "test" };
+    const result = await marketing.resolveSegmentRecipients(segment, campaign);
+    assert.deepEqual(result.failures, []);
+    assert.deepEqual(result.recipients.map((recipient: { id: string }) => recipient.id), ["fixture"]);
+  });
 });

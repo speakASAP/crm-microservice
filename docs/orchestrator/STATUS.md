@@ -2,10 +2,12 @@
 ## 2026-12-26 CRM signal scope and pagination remediation
 
 - Implemented scoped account/opportunity keyset pagination in an isolated worktree; the shared page limit applies across both signal types and invalid cursors fail closed.
-- Validation: `npm run build`; CRM `npm test` against a disposable, loopback-only PostgreSQL 16 container using synthetic data; Marketing CRM consumer tests with mocked sources.
+- Validation: `npm run build`; `CRM_TEST_DATABASE_URL=... CRM_MARKETING_PROJECT_ROOT=... npm test` against a disposable, loopback-only PostgreSQL 16 container using synthetic data.
+- A separate disposable-PostgreSQL HTTP smoke check passed company/account/opportunity create, read, update and delete, persistence across connections, and foreign-key conflict checks.
+- The opt-in interoperability test uses Marketing's real source consumer against non-empty, cursor-paginated CRM HTTP responses; Auth and recipient data are synthetic fixtures. An anonymous signal request is rejected.
 - Intent compliance: CRM remains the owner of account and opportunity signals; Auth and Leads remain the owners of identity, contact and consent; no campaign execution or notification delivery was performed.
 - [MISSING: owner confirmation for live database migration apply] CRM runs `migrate()` at startup. Do not merge or deploy this code to production until the live database migration gate is resolved. No production data was modified.
-- Non-empty end-to-end Marketing-to-CRM interoperability and full PostgreSQL CRUD validation remain open; mocked Marketing consumer tests are not integration evidence.
+- Live Marketing-to-CRM interoperability and full production PostgreSQL CRUD validation remain open; the synthetic test is not evidence about real identities or production data.
 
 ## 2026-12-25 CRM runtime and Marketing signal activation
 
