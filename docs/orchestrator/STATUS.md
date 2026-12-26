@@ -1,4 +1,12 @@
 
+## 2026-12-26 CRM signal fix rollout verified
+
+- Owner-approved deployment `b909f7a` is running as `localhost:5000/crm-microservice:b909f7a`; pod `crm-microservice-696d544cd8-mj8jp` started at `2026-12-26T06:59:04Z`, after the previous pod.
+- The serialized deploy queue and `verify-deploy.sh` verified the target commit. `/readyz` reported PostgreSQL up; no `crm_migration_failed` startup event was observed.
+- An anonymous scoped signal request returned 401; the Marketing service pair returned 200 with an empty synthetic scope. No production test records were created and no campaign was run.
+- Scoped pagination, non-empty consumer interoperability with synthetic Auth, and CRUD were verified separately against disposable PostgreSQL; non-empty production data was not used.
+- Intent compliance: CRM owns account signals; Auth and Leads own identity and consent; Marketing owns campaign decisions and delegates delivery to Notifications.
+
 ## 2026-12-26 CRM signal scope and pagination remediation
 
 - Implemented scoped account/opportunity keyset pagination in an isolated worktree; the shared page limit applies across both signal types and invalid cursors fail closed.
