@@ -21,6 +21,31 @@ spec:
       labels:
         app: crm-microservice
     spec:
+      initContainers:
+        # BEGIN generated prerequisites (shared/scripts/generate-prerequisites.py)
+        - name: check-keys
+          image: busybox:1.36
+          command: ["sh", "-c"]
+          args:
+            - |
+              m=0
+              for k in AUTH_SERVICE_URL AUTH_VALIDATE_PATH AUTH_VALIDATE_TIMEOUT_MS CRM_SERVICE_ROLES DB_HOST DB_NAME DB_PASSWORD DB_PORT DB_USER DOMAIN LOGGING_SERVICE_PATH LOGGING_SERVICE_TOKEN LOGGING_SERVICE_URL NODE_ENV PORT SERVICE_NAME; do printenv "$k" >/dev/null || { echo "missing key $k"; m=1; }; done
+              exit $m
+          envFrom:
+            - configMapRef:
+                name: crm-microservice-config
+            - secretRef:
+                name: crm-microservice-secret
+        - name: wait-postgres
+          image: busybox:1.36
+          command: ['sh', '-c', 'until nc -z db-server-postgres 5432; do echo waiting for postgres; sleep 2; done']
+        - name: wait-auth
+          image: busybox:1.36
+          command: ['sh', '-c', 'until wget -q -T 3 -O /dev/null http://auth-microservice:3370/health; do echo waiting for auth; sleep 2; done']
+        - name: wait-logging
+          image: busybox:1.36
+          command: ['sh', '-c', 'until wget -q -T 3 -O /dev/null http://logging-microservice:3367/health; do echo waiting for logging; sleep 2; done']
+        # END generated prerequisites
       containers:
         - name: app
           image: localhost:5000/crm-microservice:latest
